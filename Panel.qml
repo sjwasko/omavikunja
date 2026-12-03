@@ -126,9 +126,10 @@ Panel {
   //      own paste reads the whole offer synchronously inside the shell, so a
   //      huge or never-ending clipboard could stall it. Keyboard paste is
   //      routed through `wl-paste | head -c` in a separate process with a
-  //      deadline; middle-click and context-menu paste are disabled. A result
-  //      is dropped if the field changed, lost focus, or the panel closed
-  //      while it was being read.
+  //      deadline, and middle-click through `wl-paste --primary | head -c`
+  //      the same way; context-menu paste is disabled. A result is dropped if
+  //      the field changed, lost focus, or the panel closed while it was
+  //      being read.
   property var pasteTarget: null
   property var pasteSnapshot: null
   property int pasteGeneration: 0
@@ -141,7 +142,29 @@ Panel {
     startPaste(field)
   }
 
-  function startPaste(field) {
+  // Qt's own middle-click paste (QQuickTextInput::mouseReleaseEvent) reads
+  // the primary selection synchronously, and runs on any middle-button
+  // release the field receives, including one in the middle of a left-button
+  // drag that the field already holds the grab for. It is skipped only when
+  // the field is read-only at that moment, and TextField emits released()
+  // just before that check. So every middle release makes the field
+  // read-only for that one event, whatever gesture it ends, and the paste
+  // goes through startPaste() instead. Toggling read-only moves the cursor to
+  // the end, so the cursor is put back first; like Qt's own middle-click
+  // paste, it inserts at the cursor and leaves any selection alone.
+  function interceptMiddleRelease(field, event) {
+    if (event.button !== Qt.MiddleButton || field.readOnly) return
+    var cursor = field.cursorPosition
+    field.readOnly = true
+    Qt.callLater(function() {
+      field.readOnly = false
+      field.deselect()
+      field.cursorPosition = cursor
+      startPaste(field, true)
+    })
+  }
+
+  function startPaste(field, primary) {
     // pasteBusy holds from launch until the exit has been handled, so a late
     // exit from a cancelled read can never be taken for this one's result.
     if (pasteBusy || !field || field.readOnly || !field.enabled) return
@@ -155,7 +178,7 @@ Panel {
       selStart: field.selectionStart,
       selEnd: field.selectionEnd
     }
-    pasteProcess.command = Model.pasteCommand()
+    pasteProcess.command = Model.pasteCommand(primary === true)
     pasteProcess.running = true
     pasteWatchdog.restart()
   }
@@ -804,11 +827,8 @@ Panel {
               onCursorPositionChanged: root.invalidatePaste(addField)
               onSelectionStartChanged: root.invalidatePaste(addField)
               onSelectionEndChanged: root.invalidatePaste(addField)
+              onReleased: function(event) { root.interceptMiddleRelease(addField, event) }
               QQC.ContextMenu.menu: null
-              MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.MiddleButton
-              }
               width: parent.width
               placeholderText: root.adding ? "Adding…" : "What needs doing?"
               enabled: root.effectiveAddTarget > 0
@@ -863,11 +883,8 @@ Panel {
                   onCursorPositionChanged: root.invalidatePaste(serverField)
                   onSelectionStartChanged: root.invalidatePaste(serverField)
                   onSelectionEndChanged: root.invalidatePaste(serverField)
+                  onReleased: function(event) { root.interceptMiddleRelease(serverField, event) }
                   QQC.ContextMenu.menu: null
-                  MouseArea {
-                    anchors.fill: parent
-                    acceptedButtons: Qt.MiddleButton
-                  }
                   width: parent.width
                   placeholderText: "https://vikunja.example.com"
                   foreground: root.contentForeground
@@ -912,11 +929,8 @@ Panel {
                   onCursorPositionChanged: root.invalidatePaste(tokenField)
                   onSelectionStartChanged: root.invalidatePaste(tokenField)
                   onSelectionEndChanged: root.invalidatePaste(tokenField)
+                  onReleased: function(event) { root.interceptMiddleRelease(tokenField, event) }
                   QQC.ContextMenu.menu: null
-                  MouseArea {
-                    anchors.fill: parent
-                    acceptedButtons: Qt.MiddleButton
-                  }
                   width: parent.width
                   password: true
                   placeholderText: "Paste token, then test connection"
@@ -1209,11 +1223,8 @@ Panel {
                   onCursorPositionChanged: root.invalidatePaste(intervalField)
                   onSelectionStartChanged: root.invalidatePaste(intervalField)
                   onSelectionEndChanged: root.invalidatePaste(intervalField)
+                  onReleased: function(event) { root.interceptMiddleRelease(intervalField, event) }
                   QQC.ContextMenu.menu: null
-                  MouseArea {
-                    anchors.fill: parent
-                    acceptedButtons: Qt.MiddleButton
-                  }
                   onEditingFinished: root.saveSyncInterval(text)
                 }
 

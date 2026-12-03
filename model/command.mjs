@@ -69,8 +69,11 @@ export function withDeadline(argv, seconds) {
 // or bloat the shell. Prints at most MAX_PASTE_BYTES.
 export const MAX_PASTE_BYTES = 4096
 
-export function pasteCommand() {
-  const script = 'wl-paste --no-newline --type text 2>/dev/null | head -c ' + MAX_PASTE_BYTES
+// `primary` reads the Wayland primary selection (middle-click paste) instead
+// of the clipboard, through the same cap and deadline.
+export function pasteCommand(primary = false) {
+  const source = primary === true ? "wl-paste --primary" : "wl-paste"
+  const script = source + ' --no-newline --type text 2>/dev/null | head -c ' + MAX_PASTE_BYTES
   return withDeadline(["bash", "-c", script, "vikunja-paste"], DEADLINES.paste)
 }
 

@@ -17,6 +17,7 @@ const commands = {
   test: M.testCommand(I),
   createTask: M.createTaskRequest(I, 1, "x").command,
   paste: M.pasteCommand(),
+  pastePrimary: M.pasteCommand(true),
   bounded: M.boundedCommand(["true"])
 }
 

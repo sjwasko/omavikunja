@@ -301,4 +301,15 @@ test("paste reads the clipboard with a byte cap and a deadline", () => {
   assert.equal(argv[3], String(Model.DEADLINES.paste))
   assert.ok(argv.join(" ").includes("head -c " + Model.MAX_PASTE_BYTES))
   assert.ok(argv.join(" ").includes("wl-paste --no-newline --type text"))
+  assert.ok(!argv.join(" ").includes("--primary"))
+})
+
+test("middle-click paste reads the primary selection with the same cap and deadline", () => {
+  const argv = Model.pasteCommand(true)
+  assert.equal(argv[0], "timeout")
+  assert.equal(argv[3], String(Model.DEADLINES.paste))
+  assert.ok(argv.join(" ").includes("head -c " + Model.MAX_PASTE_BYTES))
+  assert.ok(argv.join(" ").includes("wl-paste --primary --no-newline --type text"))
+  // Only a literal true selects the primary selection.
+  assert.ok(!Model.pasteCommand("yes").join(" ").includes("--primary"))
 })
