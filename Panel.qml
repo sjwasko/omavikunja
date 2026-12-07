@@ -1399,8 +1399,8 @@ Panel {
             height: visible ? errorColumn.implicitHeight + Style.space(20) : 0
             implicitHeight: height
             radius: Style.cornerRadius
-            color: Style.normalFillFor(root.contentForeground, Color.urgent)
-            borderSpec: Border.controlSpec("normal", root.contentForeground, Color.urgent)
+            color: Style.normalFillFor(root.contentForeground, Commons.Color.urgent)
+            borderSpec: Border.controlSpec("normal", root.contentForeground, Commons.Color.urgent)
 
             Column {
               id: errorColumn
